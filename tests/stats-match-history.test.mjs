@@ -17,13 +17,28 @@ test("team rivalry combines reversed colors and roster order, keeping different 
   const matches = merge([first], [first, second, third, another, missingLineup]);
   const result = summarize(matches, (name) => name);
   assert.equal(matches.length, 5);
-  assert.equal(result.matchesWithLineups, 4);
+  assert.equal(result.fixedRosterMatches, 4);
   assert.deepEqual(result.teamRivalries.map((record) => record.games), [3, 1]);
   const headToHead = result.teamRivalries[0];
   const score = Object.fromEntries(Object.entries(headToHead.players).map(([key, name]) => [name, headToHead.wins[key]]));
   assert.deepEqual(score, { "えだ / ジャン": 2, Kento: 1 });
   assert.equal(headToHead.players[headToHead.lastWinner], "Kento");
   assert.equal(result.individualRivalries.length, 2);
+});
+
+test("team rivalries exclude matches containing any non-fixed player without changing the original lineups", () => {
+  const fixed = new Set(["ジャン", "えだ", "Kento"]);
+  const matches = merge([
+    match("fixed", ["ジャン", "えだ"], ["Kento"], "red"),
+    match("mixed", ["ジャン", "Player 1"], ["Kento"], "blue"),
+    match("generic", ["Player 1", "Player 4"], ["Player 2", "Player 3"], "red")
+  ]);
+  const result = summarize(matches, (name) => fixed.has(name) ? name : "");
+  assert.equal(result.fixedRosterMatches, 1);
+  assert.equal(result.teamRivalries.length, 1);
+  assert.equal(result.teamRivalries[0].games, 1);
+  assert.deepEqual(Object.values(result.teamRivalries[0].players), ["えだ / ジャン", "Kento"]);
+  assert.equal(matches.length, 3);
 });
 
 test("archived results survive replay eviction and deduplicate by match id", () => {

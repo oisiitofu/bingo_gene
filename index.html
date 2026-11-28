@@ -449,17 +449,24 @@
 
     .setup-quick-links {
       width: min(520px, 100%);
-      display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
+      display: flex;
+      flex-wrap: wrap;
       gap: 8px;
     }
 
     .setup-quick-links .btn,
     .setup-quick-links .mode-entry-btn {
-      width: 100%;
-      min-width: 0;
+      flex: 1 0 56px;
+      min-width: 56px;
       min-height: 40px;
-      padding: 9px 10px;
+      padding: 9px 6px;
+    }
+
+    @media (max-width: 440px) {
+      .setup-quick-links {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
     }
 
     #territoryModeButton,
@@ -1188,12 +1195,21 @@
         inset 0 0 0 1px rgba(255,255,255,.08);
     }
 
-    #deckModeButton,
-    #setupStatsButton,
-    #setupMonsterButton {
+    #deckModeButton {
       min-height: 40px;
       padding-inline: 16px;
     }
+
+    #setupMonsterButton,
+    #playMonsterButton {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 96px;
+      padding-inline: 8px;
+    }
+
+    #setupMonsterButton { flex-basis: 96px; }
 
     #statsCloseButton {
       min-width: 136px;
@@ -1425,6 +1441,7 @@
 
     .top-buttons {
       display: flex;
+      flex-wrap: wrap;
       justify-content: center;
       gap: 10px;
       width: 100%;
@@ -7684,11 +7701,11 @@
     body.compact-ipad-mode .top-buttons {
       flex: 1 1 48%;
       min-width: 0;
-      gap: 4px;
+      gap: 6px;
     }
     body.compact-ipad-mode .top-buttons .btn {
-      flex: 1 1 0;
-      min-width: 0;
+      flex: 1 0 34px;
+      min-width: 34px;
       padding-inline: 3px !important;
       font-size: 8px !important;
       letter-spacing: 0 !important;
@@ -7698,8 +7715,12 @@
     }
 
     body.compact-ipad-mode #playScreen .top-buttons .mode-entry-btn {
-      flex: 1 1 0;
       width: auto;
+    }
+
+    body.compact-ipad-mode .top-buttons #playMonsterButton {
+      flex: 1 0 56px;
+      min-width: 56px;
     }
 
     body.compact-ipad-mode .top-left > .btn,
@@ -8710,7 +8731,7 @@
   <script src="tower-mode.js?v=20260906-mode-lifecycle-1"></script>
   <script src="life-mode.js?v=20260906-life-world-18"></script>
   <script src="world-tournament.js"></script>
-  <script src="stats-match-history.js"></script>
+  <script src="stats-match-history.js?v=20261129-buttons-fixed-rosters"></script>
   <script>
     "use strict";
 
@@ -16129,7 +16150,7 @@
         : season ? `SEASON / ${state.activeStatsSeasonId} (JST)` : "TOTAL / 通算";
       const oldest = matches.at(-1);
       const from = oldest ? `${dayKey(oldest.endedAt)}以降の保存済み結果。 ` : "";
-      els.statsPeriodNote.textContent = `${from}両チームの編成を確認できた試合 ${period.matchesWithLineups}件 / 保存済み ${matches.length}件`;
+      els.statsPeriodNote.textContent = `${from}固定メンバーのみのチーム対戦 ${period.fixedRosterMatches}件 / 保存済み ${matches.length}件`;
       els.statsSeasonList.innerHTML = renderStandingRows(period.players, "player");
       els.statsTournamentList.innerHTML = renderStandingRows(period.teams, "team");
       const emptyRivalry = '<div class="stats-empty">この期間の対戦記録はまだありません。</div>';
@@ -17986,7 +18007,7 @@
       if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
         navigator.serviceWorker.register("./sw.js").then((registration) => registration.update()).catch((error) => console.warn("Service worker registration failed", error));
       }
-      const onlineRoomModuleUrl = "./online/online-room.js?v=20261129-stats-tabs";
+      const onlineRoomModuleUrl = "./online/online-room.js?v=20261129-buttons-fixed-rosters";
       import(onlineRoomModuleUrl)
         .catch((firstError) => import(`${onlineRoomModuleUrl}&retry=${Date.now()}`)
           .catch((retryError) => {

@@ -53,7 +53,7 @@
     const teams = new Map();
     const individualRivalries = new Map();
     const teamRivalries = new Map();
-    let matchesWithLineups = 0;
+    let fixedRosterMatches = 0;
     for (const match of matches) {
       const playerSides = {};
       for (const team of ["red", "blue"]) {
@@ -65,9 +65,10 @@
         }
         if (members.length) addStanding(teams, JSON.stringify(members.map(nameKey)), members.join(" / "), won);
       }
-      if (match.red.length && match.blue.length) {
-        matchesWithLineups += 1;
-        addRivalry(teamRivalries, match.red, match.blue, match);
+      if (match.red.length && match.blue.length &&
+        playerSides.red.length === match.red.length && playerSides.blue.length === match.blue.length) {
+        fixedRosterMatches += 1;
+        addRivalry(teamRivalries, playerSides.red, playerSides.blue, match);
       }
       for (const red of playerSides.red) {
         for (const blue of playerSides.blue) addRivalry(individualRivalries, [red], [blue], match);
@@ -76,7 +77,7 @@
     const standings = (a, b) => b.points - a.points || b.wins - a.wins || b.plays - a.plays || a.name.localeCompare(b.name, "ja-JP");
     const rivalries = (a, b) => b.games - a.games || b.lastPlayedAt.localeCompare(a.lastPlayedAt);
     return {
-      matchesWithLineups,
+      fixedRosterMatches,
       players: [...players.values()].sort(standings),
       teams: [...teams.values()].sort(standings),
       individualRivalries: [...individualRivalries.values()].sort(rivalries),
