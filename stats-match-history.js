@@ -41,11 +41,30 @@
           winnerTeam: match.winnerTeam,
           mvpName: String(match.mvpName || previous?.mvpName || ""),
           red: red.length ? red : previous?.red || [],
-          blue: blue.length ? blue : previous?.blue || []
+          blue: blue.length ? blue : previous?.blue || [],
+          fixedRoster: match.fixedRoster !== false && previous?.fixedRoster !== false
         });
       }
     }
     return [...matches.values()].sort((a, b) => Date.parse(b.endedAt) - Date.parse(a.endedAt) || a.id.localeCompare(b.id));
+  }
+
+  function restrictToFixedMembers(match, fixedMember) {
+    const sourceRed = lineup(match.replay?.red?.members || match.red);
+    const sourceBlue = lineup(match.replay?.blue?.members || match.blue);
+    const red = lineup(sourceRed.map(fixedMember));
+    const blue = lineup(sourceBlue.map(fixedMember));
+    const fixedRoster = match.fixedRoster !== false && red.length > 0 && blue.length > 0 &&
+      red.length === sourceRed.length && blue.length === sourceBlue.length;
+    return { ...match, red, blue, fixedRoster, mvpName: fixedMember(match.mvpName) || "" };
+  }
+
+  function fixedPlayerRivalryNames(players, fixedMember) {
+    const entries = Object.entries(players || {});
+    if (entries.length !== 2) return null;
+    const names = entries.map(([key, name]) => [key, fixedMember(name)]);
+    if (!names[0][1] || !names[1][1] || names[0][1] === names[1][1]) return null;
+    return Object.fromEntries(names);
   }
 
   function summarize(matches, fixedMember) {
@@ -55,18 +74,16 @@
     const teamRivalries = new Map();
     let fixedRosterMatches = 0;
     for (const match of matches) {
-      const playerSides = {};
+      const playerSides = restrictToFixedMembers(match, fixedMember);
       for (const team of ["red", "blue"]) {
-        const members = match[team];
+        const members = playerSides[team];
         const won = match.winnerTeam === team;
-        playerSides[team] = lineup(members.map(fixedMember).filter(Boolean));
-        for (const name of playerSides[team]) {
-          addStanding(players, nameKey(name), name, won, nameKey(match.mvpName) === nameKey(name));
+        for (const name of members) {
+          addStanding(players, nameKey(name), name, won, playerSides.mvpName === name);
         }
-        if (members.length) addStanding(teams, JSON.stringify(members.map(nameKey)), members.join(" / "), won);
+        if (playerSides.fixedRoster) addStanding(teams, JSON.stringify(members.map(nameKey)), members.join(" / "), won);
       }
-      if (match.red.length && match.blue.length &&
-        playerSides.red.length === match.red.length && playerSides.blue.length === match.blue.length) {
+      if (playerSides.fixedRoster) {
         fixedRosterMatches += 1;
         addRivalry(teamRivalries, playerSides.red, playerSides.blue, match);
       }
@@ -113,5 +130,5 @@
     table.set(key, record);
   }
 
-  root.TeamBingoStatsMatchHistory = Object.freeze({ dayKey, merge, summarize });
+  root.TeamBingoStatsMatchHistory = Object.freeze({ dayKey, merge, summarize, restrictToFixedMembers, fixedPlayerRivalryNames });
 })(globalThis);

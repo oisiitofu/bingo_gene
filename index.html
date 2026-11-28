@@ -8731,7 +8731,7 @@
   <script src="tower-mode.js?v=20260906-mode-lifecycle-1"></script>
   <script src="life-mode.js?v=20260906-life-world-18"></script>
   <script src="world-tournament.js"></script>
-  <script src="stats-match-history.js?v=20261129-buttons-fixed-rosters"></script>
+  <script src="stats-match-history.js?v=20261129-fixed-player-stats"></script>
   <script>
     "use strict";
 
@@ -15401,17 +15401,12 @@
       if (!map || typeof map !== "object") return result;
       Object.entries(map).forEach(([key, value]) => {
         if (!value || typeof value !== "object") return;
-        const players = value.players && typeof value.players === "object" ? value.players : {};
-        const wins = normalizeCountMap(value.wins);
-        const names = {};
-        Object.entries(players).forEach(([playerKey, name]) => {
-          names[playerKey] = normalizePlayerName(name);
-        });
+        const names = TeamBingoStatsMatchHistory.fixedPlayerRivalryNames(value.players, canonicalFixedMemberName);
         const games = toStatNumber(value.games);
-        if (Object.keys(names).length >= 2 && games > 0) {
+        if (names && games > 0) {
           result[key] = {
             players: names,
-            wins,
+            wins: normalizeCountMap(value.wins),
             games,
             lastWinner: typeof value.lastWinner === "string" ? value.lastWinner : "",
             lastPlayedAt: typeof value.lastPlayedAt === "string" ? value.lastPlayedAt : ""
@@ -15434,6 +15429,7 @@
           victoryKind: typeof match.victoryKind === "string" ? match.victoryKind : "normal",
           seasonId: typeof match.seasonId === "string" ? match.seasonId : getSeasonId(match.endedAt || match.startedAt),
           mvpName: typeof match.mvpName === "string" ? match.mvpName : "",
+          ...(match.fixedRoster === false ? { fixedRoster: false, red: match.red || [], blue: match.blue || [] } : {}),
           equipmentRewards: match.equipmentRewards && typeof match.equipmentRewards === "object"
             ? cloneOnlineValue(match.equipmentRewards)
             : {},
@@ -15981,8 +15977,14 @@
         replay: cloneOnlineValue(state.matchTracker.replay)
       };
       if (match.replay) match.replay.finalScore = { red: state.red.bingoCount, blue: state.blue.bingoCount };
-      state.playerStats.matchHistory = TeamBingoStatsMatchHistory.merge(state.playerStats.matchHistory, state.playerStats.recentMatches, [match]);
-      state.playerStats.recentMatches = [match, ...(state.playerStats.recentMatches || [])].slice(0, 100);
+      const { merge, restrictToFixedMembers } = TeamBingoStatsMatchHistory;
+      const [summary] = merge([match]);
+      if (!summary) return;
+      const fixed = restrictToFixedMembers(summary, canonicalFixedMemberName);
+      if (!fixed.red.length && !fixed.blue.length) return;
+      const savedMatch = fixed.fixedRoster ? { ...match, mvpName: fixed.mvpName } : fixed;
+      state.playerStats.matchHistory = merge(state.playerStats.matchHistory, state.playerStats.recentMatches, [savedMatch]);
+      state.playerStats.recentMatches = [savedMatch, ...(state.playerStats.recentMatches || [])].slice(0, 100);
     }
 
     function queueLifeBoardOpen(playerName, characterId, team, cellIndex) {
@@ -16138,9 +16140,11 @@
         return;
       }
 
-      const { dayKey, summarize } = TeamBingoStatsMatchHistory;
+      const { dayKey, summarize, restrictToFixedMembers } = TeamBingoStatsMatchHistory;
       const todayKey = dayKey(Date.now());
-      const allMatches = state.playerStats.matchHistory || [];
+      const allMatches = (state.playerStats.matchHistory || [])
+        .map((match) => restrictToFixedMembers(match, canonicalFixedMemberName))
+        .filter((match) => match.red.length || match.blue.length);
       if (season) renderStatsSeasonOptions(allMatches);
       const matches = today ? allMatches.filter((match) => dayKey(match.endedAt) === todayKey)
         : season ? allMatches.filter((match) => getSeasonId(match.endedAt) === state.activeStatsSeasonId)
@@ -16150,7 +16154,7 @@
         : season ? `SEASON / ${state.activeStatsSeasonId} (JST)` : "TOTAL / 通算";
       const oldest = matches.at(-1);
       const from = oldest ? `${dayKey(oldest.endedAt)}以降の保存済み結果。 ` : "";
-      els.statsPeriodNote.textContent = `${from}固定メンバーのみのチーム対戦 ${period.fixedRosterMatches}件 / 保存済み ${matches.length}件`;
+      els.statsPeriodNote.textContent = `${from}固定メンバーのみのチーム対戦 ${period.fixedRosterMatches}件 / 固定メンバーの参加試合 ${matches.length}件`;
       els.statsSeasonList.innerHTML = renderStandingRows(period.players, "player");
       els.statsTournamentList.innerHTML = renderStandingRows(period.teams, "team");
       const emptyRivalry = '<div class="stats-empty">この期間の対戦記録はまだありません。</div>';
@@ -16711,7 +16715,7 @@
       const { dayKey } = TeamBingoStatsMatchHistory;
       const today = dayKey(Date.now());
       const items = [];
-      (state.playerStats.recentMatches || []).forEach((match) => {
+      getStatsReplayMatches().forEach((match) => {
         (match.highlights || []).forEach((highlight) => {
           if (!highlight?.at) return;
           if (dayKey(highlight.at) !== today) return;
@@ -16790,18 +16794,25 @@
       `).join("");
     }
 
+    function getStatsReplayMatches() {
+      const { restrictToFixedMembers } = TeamBingoStatsMatchHistory;
+      return (state.playerStats.recentMatches || [])
+        .filter((match) => match.replay && restrictToFixedMembers(match, canonicalFixedMemberName).fixedRoster);
+    }
+
     function renderMatchHistory() {
-      const matches = (state.playerStats.recentMatches || []).slice(0, 20);
+      const matches = getStatsReplayMatches().slice(0, 20);
       els.statsMatchList.innerHTML = matches.length ? matches.map((match) => {
         const replay = match.replay;
         const redTitle = replay?.red?.title || (match.winnerTeam === "red" ? match.winnerTitle : "RED TEAM");
         const blueTitle = replay?.blue?.title || (match.winnerTeam === "blue" ? match.winnerTitle : "BLUE TEAM");
         const kind = match.victoryKind === "straight" ? "STRAIGHT" : (match.victoryKind === "comeback" ? "COMEBACK" : "VICTORY");
         const date = formatMatchDate(match.endedAt || match.startedAt);
+        const mvp = canonicalFixedMemberName(match.mvpName);
         return `<article class="stats-match-card ${match.winnerTeam}">
           <div>
             <div class="stats-match-title">${escapeHtml(redTitle)} <span>VS</span> ${escapeHtml(blueTitle)}</div>
-            <div class="stats-match-meta">${escapeHtml(date)} / ${kind}${match.mvpName ? ` / MVP ${escapeHtml(match.mvpName)}` : ""}</div>
+            <div class="stats-match-meta">${escapeHtml(date)} / ${kind}${mvp ? ` / MVP ${escapeHtml(mvp)}` : ""}</div>
           </div>
           <button type="button" class="btn frame" data-replay-match="${escapeHtml(match.id)}">${replay?.timeline?.length ? "REPLAY" : "HIGHLIGHT"}</button>
         </article>`;
@@ -16827,7 +16838,7 @@
     }
 
     function openMatchReplay(matchId) {
-      const match = (state.playerStats.recentMatches || []).find((item) => item.id === matchId);
+      const match = getStatsReplayMatches().find((item) => item.id === matchId);
       if (!match) return;
       stopReplayPlayback();
       state.activeReplayMatchId = matchId;
@@ -18007,7 +18018,7 @@
       if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
         navigator.serviceWorker.register("./sw.js").then((registration) => registration.update()).catch((error) => console.warn("Service worker registration failed", error));
       }
-      const onlineRoomModuleUrl = "./online/online-room.js?v=20261129-buttons-fixed-rosters";
+      const onlineRoomModuleUrl = "./online/online-room.js?v=20261129-fixed-player-stats";
       import(onlineRoomModuleUrl)
         .catch((firstError) => import(`${onlineRoomModuleUrl}&retry=${Date.now()}`)
           .catch((retryError) => {

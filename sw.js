@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_VERSION = "team-bingo-v1-20261129-buttons-fixed-rosters";
+const CACHE_VERSION = "team-bingo-v1-20261129-fixed-player-stats";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const SHELL_FILES = [
@@ -31,12 +31,12 @@ const SHELL_FILES = [
   "./tower-mode.js?v=20260906-mode-lifecycle-1",
   "./tower-mode.css?v=20260901-city-tower-balance-141",
   "./world-tournament.js",
-  "./stats-match-history.js?v=20261129-buttons-fixed-rosters",
+  "./stats-match-history.js?v=20261129-fixed-player-stats",
   "./world-tournament.css",
   "./monster-page.css",
   "./monster-battle.css",
   "./online/online-room.css",
-  "./online/online-room.js?v=20261129-buttons-fixed-rosters",
+  "./online/online-room.js?v=20261129-fixed-player-stats",
   "./images/territory/strategy-map-backdrop-v2.png",
   "./images/territory/textures/stone-wall.png",
   "./images/territory/textures/roof-tiles.png",

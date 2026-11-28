@@ -1,4 +1,4 @@
-import "../stats-match-history.js?v=20261129-buttons-fixed-rosters";
+import "../stats-match-history.js?v=20261129-fixed-player-stats";
 
 const { merge: mergeMatchHistory } = globalThis.TeamBingoStatsMatchHistory;
 

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { applyStatsDelta, createCountBackupPayload } from "../online/online-room.js";
 
-const { dayKey, merge, summarize } = globalThis.TeamBingoStatsMatchHistory;
+const { dayKey, merge, summarize, restrictToFixedMembers, fixedPlayerRivalryNames } = globalThis.TeamBingoStatsMatchHistory;
 
 function match(id, red, blue, winnerTeam, endedAt = "2026-11-29T03:00:00.000Z") {
   return { id, winnerTeam, endedAt, replay: { red: { members: red }, blue: { members: blue } } };
@@ -38,7 +38,30 @@ test("team rivalries exclude matches containing any non-fixed player without cha
   assert.equal(result.teamRivalries.length, 1);
   assert.equal(result.teamRivalries[0].games, 1);
   assert.deepEqual(Object.values(result.teamRivalries[0].players), ["えだ / ジャン", "Kento"]);
+  assert.deepEqual(result.teams.map((row) => row.name), ["えだ / ジャン", "Kento"]);
   assert.equal(matches.length, 3);
+});
+
+test("legacy player rivalry cards require two distinct fixed names", () => {
+  const fixed = (name) => ({ kento: "Kento", "ジャン": "ジャン" })[String(name).trim().toLowerCase()] || "";
+  assert.equal(fixedPlayerRivalryNames({ 2: "2", 5: "5" }, fixed), null);
+  assert.equal(fixedPlayerRivalryNames({ "ジャン": "ジャン", "player 1": "Player 1" }, fixed), null);
+  assert.equal(fixedPlayerRivalryNames({ a: "Kento", b: "kento" }, fixed), null);
+  assert.deepEqual(fixedPlayerRivalryNames({ kento: "kento", "ジャン": "ジャン" }, fixed), { kento: "Kento", "ジャン": "ジャン" });
+});
+
+test("sanitized mixed results retain fixed-player results without becoming fixed team matches", () => {
+  const fixed = (name) => ["ジャン", "Kento"].includes(name) ? name : "";
+  const [mixed] = merge([match("mixed", ["Player 1", "ジャン"], ["Kento"], "red")]);
+  const saved = restrictToFixedMembers(mixed, fixed);
+  assert.deepEqual(saved.red, ["ジャン"]);
+  assert.equal(saved.fixedRoster, false);
+  const stats = applyStatsDelta({}, { recentMatches: [saved] });
+  const summary = summarize(stats.matchHistory, fixed);
+  assert.deepEqual(summary.players.map((row) => row.name), ["ジャン", "Kento"]);
+  assert.equal(summary.fixedRosterMatches, 0);
+  assert.equal(summary.teams.length, 0);
+  assert.equal(summary.individualRivalries.length, 1);
 });
 
 test("archived results survive replay eviction and deduplicate by match id", () => {
