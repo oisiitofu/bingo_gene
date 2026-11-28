@@ -1291,7 +1291,7 @@ test("season standings and automatic backup recovery are wired into stats", () =
 
   assert.match(html, /id="statsSeasonList"/);
   assert.match(html, /id="statsTournamentList"/);
-  assert.match(html, /function calculateSeasonStandings\(/);
+  assert.match(html, /function renderStatsSeasonOptions\(/);
   assert.match(html, /function createAutoBackup\(/);
   assert.match(html, /function restoreAutoBackup\(/);
 });

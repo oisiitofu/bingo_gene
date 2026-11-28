@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_VERSION = "team-bingo-v1-20261128-jan-skill";
+const CACHE_VERSION = "team-bingo-v1-20261129-stats-tabs";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const SHELL_FILES = [
@@ -31,11 +31,12 @@ const SHELL_FILES = [
   "./tower-mode.js?v=20260906-mode-lifecycle-1",
   "./tower-mode.css?v=20260901-city-tower-balance-141",
   "./world-tournament.js",
+  "./stats-match-history.js",
   "./world-tournament.css",
   "./monster-page.css",
   "./monster-battle.css",
   "./online/online-room.css",
-  "./online/online-room.js?v=20261128-jan-skill",
+  "./online/online-room.js?v=20261129-stats-tabs",
   "./images/territory/strategy-map-backdrop-v2.png",
   "./images/territory/textures/stone-wall.png",
   "./images/territory/textures/roof-tiles.png",
@@ -102,7 +103,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(networkFirst(request));
     return;
   }
-  if (url.pathname === "/" || url.pathname.endsWith("firebase-config.js") || url.pathname.endsWith("index.html") || url.pathname.endsWith("monster-system.js") || url.pathname.endsWith("territory-equipment.js") || url.pathname.endsWith("territory-system.js") || url.pathname.endsWith("territory-mode.js") || url.pathname.endsWith("territory-mode.css") || url.pathname.endsWith("city-system.js") || url.pathname.endsWith("city-map-3d.js") || url.pathname.endsWith("city-mode.js") || url.pathname.endsWith("city-mode.css") || url.pathname.endsWith("tower-system.js") || url.pathname.endsWith("tower-mode.js") || url.pathname.endsWith("tower-mode.css") || url.pathname.endsWith("life-board-system.js") || url.pathname.endsWith("life-mode.js") || url.pathname.endsWith("life-mode.css") || url.pathname.endsWith("world-tournament.js") || url.pathname.endsWith("world-tournament.css") || url.pathname.endsWith("monster-page.css") || url.pathname.endsWith("monster-battle.css") || url.pathname.endsWith("online-room.js") || url.pathname.endsWith("online-room.css")) {
+  if (url.pathname === "/" || url.pathname.endsWith("firebase-config.js") || url.pathname.endsWith("index.html") || url.pathname.endsWith("monster-system.js") || url.pathname.endsWith("territory-equipment.js") || url.pathname.endsWith("territory-system.js") || url.pathname.endsWith("territory-mode.js") || url.pathname.endsWith("territory-mode.css") || url.pathname.endsWith("city-system.js") || url.pathname.endsWith("city-map-3d.js") || url.pathname.endsWith("city-mode.js") || url.pathname.endsWith("city-mode.css") || url.pathname.endsWith("tower-system.js") || url.pathname.endsWith("tower-mode.js") || url.pathname.endsWith("tower-mode.css") || url.pathname.endsWith("life-board-system.js") || url.pathname.endsWith("life-mode.js") || url.pathname.endsWith("life-mode.css") || url.pathname.endsWith("world-tournament.js") || url.pathname.endsWith("world-tournament.css") || url.pathname.endsWith("stats-match-history.js") || url.pathname.endsWith("monster-page.css") || url.pathname.endsWith("monster-battle.css") || url.pathname.endsWith("online-room.js") || url.pathname.endsWith("online-room.css")) {
     event.respondWith(networkFirst(request));
     return;
   }

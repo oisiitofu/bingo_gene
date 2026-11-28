@@ -1,3 +1,7 @@
+import "../stats-match-history.js";
+
+const { merge: mergeMatchHistory } = globalThis.TeamBingoStatsMatchHistory;
+
 const DEFAULT_CONFIG = {
   enabled: false,
   firebase: {},
@@ -304,13 +308,41 @@ function mergePlayerStats(target = {}, incoming = {}) {
   return result;
 }
 
+function readMatchHistory(stats = {}) {
+  return (Number(stats.matchHistoryResetAt) || 0) === (Number(stats.playerStatsResetAt) || 0)
+    ? stats.matchHistory
+    : [];
+}
+
+function copyPlayerStats(stats = {}) {
+  stats ||= {};
+  const result = clone(stats.playerStats || { players: {}, rivalries: {}, recentMatches: [] });
+  const history = readMatchHistory(stats);
+  if (history?.length) result.matchHistory = clone(history);
+  return result;
+}
+
+function writeMatchHistory(stats, ...sources) {
+  const history = mergeMatchHistory(...sources);
+  if (history.length) {
+    stats.matchHistory = history;
+    stats.matchHistoryResetAt = Number(stats.playerStatsResetAt) || 0;
+  } else {
+    delete stats.matchHistory;
+    delete stats.matchHistoryResetAt;
+  }
+}
+
 export function mergeLegacyStats(globalStats = {}, legacy = {}) {
-  return {
+  const result = {
     ...globalStats,
     ranking: mergeNumberMap(globalStats.ranking, createFixedMemberRanking(legacy.playerStats)),
     playerStats: mergePlayerStats(globalStats.playerStats, legacy.playerStats),
     processedActions: globalStats.processedActions || {}
   };
+  writeMatchHistory(result, readMatchHistory(globalStats), globalStats.playerStats?.recentMatches,
+    legacy.playerStats?.matchHistory, legacy.playerStats?.recentMatches);
+  return result;
 }
 
 function isPlainObject(value) {
@@ -342,9 +374,12 @@ export function normalizeCountBackup(payload) {
     throw new Error("ランキングまたはプレイヤー戦績が見つかりません");
   }
   assertSafeBackupKeys(source);
+  const playerStats = mergePlayerStats({}, isPlainObject(source.playerStats) ? source.playerStats : {});
+  const history = mergeMatchHistory(readMatchHistory(source), source.playerStats?.matchHistory, source.playerStats?.recentMatches);
+  if (history.length) playerStats.matchHistory = history;
   return {
     ranking: mergeNumberMap({}, isPlainObject(rankingSource) ? rankingSource : {}),
-    playerStats: mergePlayerStats({}, isPlainObject(source.playerStats) ? source.playerStats : {})
+    playerStats
   };
 }
 
@@ -359,7 +394,7 @@ export function selectCountExportRanking(current = {}, visible = {}, legacy = {}
 export function createCountBackupPayload(current = {}, visible = {}, legacy = {}, exportedAt = nowIso()) {
   const data = normalizeCountBackup({
     cellRanking: selectCountExportRanking(current, visible, legacy),
-    playerStats: current.playerStats || { players: {}, rivalries: {}, recentMatches: [] }
+    playerStats: copyPlayerStats(current)
   });
   const rankingEntries = Object.keys(data.ranking).length;
   const rankingTotal = Object.values(data.ranking).reduce((sum, value) => sum + (Number(value) || 0), 0);
@@ -576,6 +611,12 @@ export function applyStatsDelta(globalStats = {}, delta = {}) {
     };
   });
   result.playerStats = mergePlayerStats(result.playerStats, { recentMatches: delta.recentMatches || [] });
+  const history = readMatchHistory(globalStats);
+  const knownMatches = new Set(history?.map((match) => match.id));
+  const recentMatches = globalStats.playerStats?.recentMatches || [];
+  if (delta.recentMatches?.length || recentMatches.some((match) => !knownMatches.has(match?.id))) {
+    writeMatchHistory(result, history, recentMatches, delta.recentMatches);
+  }
   return result;
 }
 
@@ -1898,6 +1939,8 @@ export class OnlineCoordinator {
         next.rankingResetAt = updatedAt;
         next.playerStats = clone(imported.playerStats);
         next.playerStatsResetAt = updatedAt;
+        writeMatchHistory(next, next.playerStats.matchHistory);
+        delete next.playerStats.matchHistory;
         next.processedActions ||= {};
         next.processedActions[actionId] = updatedAt;
         next.processedActions = Object.fromEntries(
@@ -1972,7 +2015,7 @@ export class OnlineCoordinator {
       if (!result.committed) throw new Error("データベースを更新できませんでした");
       this.globalStatsSnapshot = {
         ranking: clone(result.value?.ranking || {}),
-        playerStats: clone(result.value?.playerStats || { players: {}, rivalries: {}, recentMatches: [] }),
+        playerStats: copyPlayerStats(result.value),
         rankingResetAt: Number(result.value?.rankingResetAt) || 0,
         playerStatsResetAt: Number(result.value?.playerStatsResetAt) || 0
       };
@@ -3584,7 +3627,7 @@ export class OnlineCoordinator {
       });
       this.globalStatsSnapshot = {
         ranking: clone(normalized.ranking || {}),
-        playerStats: clone(normalized.playerStats || { players: {}, rivalries: {}, recentMatches: [] }),
+        playerStats: copyPlayerStats(normalized),
         rankingResetAt: Number(normalized.rankingResetAt) || 0,
         playerStatsResetAt: Number(normalized.playerStatsResetAt) || 0
       };
@@ -3951,7 +3994,7 @@ export class OnlineCoordinator {
     if (!result.committed || !result.value) return null;
     return {
       ranking: clone(result.value.ranking || {}),
-      playerStats: clone(result.value.playerStats || { players: {}, rivalries: {}, recentMatches: [] }),
+      playerStats: copyPlayerStats(result.value),
       rankingResetAt: Number(result.value.rankingResetAt) || 0,
       playerStatsResetAt: Number(result.value.playerStatsResetAt) || 0
     };
@@ -4107,6 +4150,8 @@ export class OnlineCoordinator {
         next.rankingResetAt = updatedAt;
         next.playerStats = clone(imported.playerStats);
         next.playerStatsResetAt = updatedAt;
+        writeMatchHistory(next, next.playerStats.matchHistory);
+        delete next.playerStats.matchHistory;
         next.processedActions ||= {};
         next.processedActions[actionId] = updatedAt;
         next.processedActions = Object.fromEntries(
@@ -4261,7 +4306,7 @@ export class OnlineCoordinator {
       }
       this.globalStatsSnapshot = {
         ranking: clone(result.value?.ranking || {}),
-        playerStats: clone(result.value?.playerStats || { players: {}, rivalries: {}, recentMatches: [] }),
+        playerStats: copyPlayerStats(result.value),
         rankingResetAt: Number(result.value?.rankingResetAt) || 0,
         playerStatsResetAt: Number(result.value?.playerStatsResetAt) || 0
       };
@@ -4300,6 +4345,7 @@ export class OnlineCoordinator {
       if (kind === "playerStats") {
         stats.playerStats = { players: {}, rivalries: {}, recentMatches: [] };
         stats.playerStatsResetAt = updatedAt;
+        writeMatchHistory(stats);
       }
       stats.processedActions ||= {};
       stats.processedActions[actionId] = updatedAt;
@@ -4311,7 +4357,7 @@ export class OnlineCoordinator {
     if (!result.committed) return false;
     this.globalStatsSnapshot = {
       ranking: clone(result.value?.ranking || {}),
-      playerStats: clone(result.value?.playerStats || { players: {}, rivalries: {}, recentMatches: [] }),
+      playerStats: copyPlayerStats(result.value),
       rankingResetAt: Number(result.value?.rankingResetAt) || 0,
       playerStatsResetAt: Number(result.value?.playerStatsResetAt) || 0
     };

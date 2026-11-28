@@ -5230,9 +5230,38 @@
       font-size: 13px;
     }
 
+    .stats-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 3px 3px 8px;
+      border-bottom: 1px solid rgba(255,255,255,.22);
+    }
+
+    .stats-tab {
+      flex: 1 0 auto;
+      min-height: 44px;
+      padding: 6px 12px;
+      border: 1px solid rgba(255,255,255,.18);
+      border-radius: 6px;
+      background: rgba(255,255,255,.05);
+      color: #f8fafc;
+      font: 800 13px/1.2 var(--font);
+      cursor: pointer;
+    }
+
+    .stats-tab span { display: block; font-size: 10px; font-weight: 600; }
+    .stats-tab[aria-selected="true"] { background: var(--gold); border-color: var(--gold); color: #191306; }
+    .stats-tab:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .stats-period-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0; }
+    .stats-period-head h3 { margin: 0; font-size: 18px; color: #fff8d7; }
+    .stats-period-note { margin: 0 0 12px; color: rgba(248,250,252,.78); font-size: 12px; }
+    .stats-tab-section { margin-top: 14px; }
+    #statsPanel [hidden] { display: none; }
+
     .stats-summary {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
       gap: 10px;
       margin-bottom: 14px;
     }
@@ -5858,14 +5887,6 @@
     }
 
     .stats-season-section { grid-column: 1 / -1; }
-    .stats-season-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 10px;
-    }
-    .stats-season-head h3 { margin: 0; }
     .stats-season-select {
       min-width: 150px;
       padding: 7px 28px 7px 10px;
@@ -5875,7 +5896,7 @@
       background: #0a111c;
       font: 1000 11px/1 sans-serif;
     }
-    .stats-season-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stats-season-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 10px; }
     .stats-standing-list { display: grid; gap: 5px; }
     .stats-standing {
       display: grid;
@@ -8524,39 +8545,51 @@
           <button type="button" class="btn primary" id="statsCloseButton">CLOSE</button>
         </div>
       </div>
-      <div class="stats-summary" id="statsSummary"></div>
-      <div class="stats-player-list" id="statsPlayerList"></div>
-      <div class="stats-extra-grid">
-        <section class="stats-section">
+      <div class="stats-tabs" id="statsTabs" role="tablist" aria-label="戦績の表示">
+        <button class="stats-tab" type="button" id="stats-tab-today" role="tab" aria-controls="statsPanel" aria-selected="false" tabindex="-1" data-stats-tab="today">TODAY<span>今日</span></button>
+        <button class="stats-tab" type="button" id="stats-tab-season" role="tab" aria-controls="statsPanel" aria-selected="false" tabindex="-1" data-stats-tab="season">SEASON<span>月別</span></button>
+        <button class="stats-tab" type="button" id="stats-tab-total" role="tab" aria-controls="statsPanel" aria-selected="true" data-stats-tab="total">TOTAL<span>通算</span></button>
+        <button class="stats-tab" type="button" id="stats-tab-history" role="tab" aria-controls="statsPanel" aria-selected="false" tabindex="-1" data-stats-tab="history">HISTORY<span>試合履歴</span></button>
+        <button class="stats-tab" type="button" id="stats-tab-territory" role="tab" aria-controls="statsPanel" aria-selected="false" tabindex="-1" data-stats-tab="territory">TERRITORY<span>六王領土戦</span></button>
+      </div>
+      <div id="statsPanel" role="tabpanel" aria-labelledby="stats-tab-total" tabindex="0">
+        <div class="stats-period-head">
+          <h3 id="statsPeriodTitle"></h3>
+          <select class="stats-season-select" id="statsSeasonSelect" aria-label="シーズン" hidden></select>
+        </div>
+        <p class="stats-period-note" id="statsPeriodNote" hidden></p>
+        <div class="stats-summary" id="statsSummary"></div>
+        <div class="stats-extra-grid" id="statsPeriodSections">
+          <section class="stats-section stats-season-section">
+            <div class="stats-season-grid">
+              <div id="statsPeriodPlayers">
+                <h3>PLAYER STANDINGS</h3>
+                <div class="stats-standing-list" id="statsSeasonList"></div>
+              </div>
+              <div>
+                <h3>TEAM STANDINGS</h3>
+                <div class="stats-standing-list" id="statsTournamentList"></div>
+              </div>
+            </div>
+          </section>
+          <section class="stats-section">
+            <h3>RIVALRY CARDS / PLAYER</h3>
+            <div class="stats-rivalry-list" id="statsRivalryList"></div>
+          </section>
+          <section class="stats-section">
+            <h3>RIVALRY CARDS / TEAM</h3>
+            <div class="stats-rivalry-list" id="statsTeamRivalryList"></div>
+          </section>
+        </div>
+        <section class="stats-section stats-tab-section" id="statsTodayHighlights" hidden>
           <h3>TODAY HIGHLIGHTS</h3>
           <div class="stats-highlight-list" id="statsHighlightList"></div>
         </section>
-        <section class="stats-section">
-          <h3>RIVALRY CARDS</h3>
-          <div class="stats-rivalry-list" id="statsRivalryList"></div>
-        </section>
-        <section class="stats-section stats-season-section">
-          <div class="stats-season-head">
-            <h3>SEASON / TOURNAMENT</h3>
-            <select class="stats-season-select" id="statsSeasonSelect" aria-label="シーズン"></select>
-          </div>
-          <div class="stats-season-grid">
-            <div>
-              <h3>PLAYER STANDINGS</h3>
-              <div class="stats-standing-list" id="statsSeasonList"></div>
-            </div>
-            <div>
-              <h3>TEAM TOURNAMENT</h3>
-              <div class="stats-standing-list" id="statsTournamentList"></div>
-            </div>
-          </div>
-        </section>
-        <section class="stats-section stats-match-section">
-          <h3>MATCH HISTORY</h3>
+        <div class="stats-player-list stats-tab-section" id="statsPlayerList"></div>
+        <section class="stats-section stats-match-section" id="statsHistorySection" hidden>
           <div class="stats-match-list" id="statsMatchList"></div>
         </section>
-        <section class="stats-section stats-territory-section">
-          <h3>六王領土戦</h3>
+        <section class="stats-section stats-territory-section" id="statsTerritorySection" hidden>
           <div class="stats-standing-list stats-territory-list" id="statsTerritoryList"></div>
         </section>
       </div>
@@ -8677,6 +8710,7 @@
   <script src="tower-mode.js?v=20260906-mode-lifecycle-1"></script>
   <script src="life-mode.js?v=20260906-life-world-18"></script>
   <script src="world-tournament.js"></script>
+  <script src="stats-match-history.js"></script>
   <script>
     "use strict";
 
@@ -9364,6 +9398,7 @@
       matchStatsFinalized: false,
       activeReplayMatchId: "",
       activeReplayStep: 0,
+      activeStatsTab: "total",
       activeStatsSeasonId: "",
       activeStatsMonsterPlayerKey: "",
       activeMonsterDexView: "number",
@@ -9514,6 +9549,8 @@
         "monsterDexModal", "monsterDexCloseButton", "statsMonsterDexSummary", "statsMonsterPlayerSelect", "statsMonsterDexGrid", "statsMonsterDexTree", "statsMonsterMasteryPage", "monsterEquipmentPage", "itemDexPage", "dexNumberViewButton", "dexTreeViewButton", "dexMasteryViewButton", "monsterEquipmentViewButton", "itemDexViewButton", "dexOverviewButton",
         "adminMonsterBattleModal", "adminMonsterRed1", "adminMonsterRed2", "adminMonsterBlue1", "adminMonsterBlue2", "adminMonsterBattleShuffle", "adminMonsterBattleCancel", "adminMonsterBattleStart",
         "teamSelectModal", "teamSelectList", "teamSelectRedMembers", "teamSelectBlueMembers", "teamSelectShuffleButton", "teamSelectConfirmButton", "teamSelectCancelButton", "teamSelectError",
+        "statsTabs", "statsPanel", "statsPeriodTitle", "statsPeriodNote", "statsPeriodSections", "statsPeriodPlayers",
+        "statsTodayHighlights", "statsTeamRivalryList", "statsHistorySection", "statsTerritorySection",
         "statsSeasonSelect", "statsSeasonList", "statsTournamentList", "statsTerritoryList",
         "randomEventButton", "monsterBattleModeButton", "singleMonsterModeButton", "doubleMonsterModeButton", "compactModeButton", "testModeControl", "testModeCheckbox", "testModeLabel", "testModeBadge", "territoryModeButton", "playTerritoryModeButton", "cityModeButton", "playCityModeButton", "towerModeButton", "playTowerModeButton", "lifeModeButton", "playLifeModeButton",
         "matchReplayModal", "replayMatchMeta", "replaySummary", "replayBoards", "replayTimeline", "replayCloseButton",
@@ -9634,9 +9671,11 @@
         const button = event.target.closest("[data-replay-match]");
         if (button) openMatchReplay(button.dataset.replayMatch);
       });
+      els.statsTabs.addEventListener("click", onStatsTabSelect);
+      els.statsTabs.addEventListener("keydown", onStatsTabKeyDown);
       els.statsSeasonSelect?.addEventListener("change", (event) => {
         state.activeStatsSeasonId = event.target.value;
-        renderSeasonStandings();
+        renderStatsPage();
       });
       els.statsMonsterPlayerSelect?.addEventListener("change", (event) => {
         state.activeStatsMonsterPlayerKey = event.target.value;
@@ -15279,7 +15318,8 @@
       return {
         players,
         rivalries: normalizeRivalries(raw?.rivalries),
-        recentMatches: normalizeRecentMatches(raw?.recentMatches)
+        recentMatches: normalizeRecentMatches(raw?.recentMatches),
+        matchHistory: TeamBingoStatsMatchHistory.merge(raw?.matchHistory, raw?.recentMatches)
       };
     }
 
@@ -15920,6 +15960,7 @@
         replay: cloneOnlineValue(state.matchTracker.replay)
       };
       if (match.replay) match.replay.finalScore = { red: state.red.bingoCount, blue: state.blue.bingoCount };
+      state.playerStats.matchHistory = TeamBingoStatsMatchHistory.merge(state.playerStats.matchHistory, state.playerStats.recentMatches, [match]);
       state.playerStats.recentMatches = [match, ...(state.playerStats.recentMatches || [])].slice(0, 100);
     }
 
@@ -16018,31 +16059,124 @@
       showModal(els.statsModal);
     }
 
+    function onStatsTabSelect(event) {
+      const tab = event.target.closest("[data-stats-tab]");
+      if (!tab || tab.dataset.statsTab === state.activeStatsTab) return;
+      state.activeStatsTab = tab.dataset.statsTab;
+      renderStatsPage();
+    }
+
+    function onStatsTabKeyDown(event) {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      const tabs = [...els.statsTabs.querySelectorAll("[data-stats-tab]")];
+      const index = tabs.indexOf(event.target);
+      if (index < 0) return;
+      const next = {
+        ArrowLeft: (index + tabs.length - 1) % tabs.length,
+        ArrowRight: (index + 1) % tabs.length,
+        Home: 0,
+        End: tabs.length - 1
+      }[event.key];
+      event.preventDefault();
+      tabs[next].click();
+      tabs[next].focus();
+    }
+
     function renderStatsPage() {
+      const tab = state.activeStatsTab;
+      const total = tab === "total";
+      const today = tab === "today";
+      const season = tab === "season";
+      const history = tab === "history";
+      const territory = tab === "territory";
+      const showPeriod = today || season || total;
+      els.statsTabs.querySelectorAll("[data-stats-tab]").forEach((button) => {
+        const selected = button.dataset.statsTab === tab;
+        button.setAttribute("aria-selected", String(selected));
+        button.tabIndex = selected ? 0 : -1;
+        if (selected) els.statsPanel.setAttribute("aria-labelledby", button.id);
+      });
+      els.statsSeasonSelect.hidden = !season;
+      els.statsPeriodNote.hidden = !showPeriod;
+      els.statsSummary.hidden = !showPeriod;
+      els.statsPeriodSections.hidden = !showPeriod;
+      els.statsPeriodPlayers.hidden = !today && !season;
+      els.statsTodayHighlights.hidden = !today;
+      els.statsPlayerList.hidden = !total;
+      els.statsHistorySection.hidden = !history;
+      els.statsTerritorySection.hidden = !territory;
+
+      if (history) {
+        els.statsPeriodTitle.textContent = "MATCH HISTORY / 直近20試合";
+        renderMatchHistory();
+        return;
+      }
+      if (territory) {
+        els.statsPeriodTitle.textContent = "TERRITORY / 六王領土戦";
+        renderTerritoryStats();
+        return;
+      }
+
+      const { dayKey, summarize } = TeamBingoStatsMatchHistory;
+      const todayKey = dayKey(Date.now());
+      const allMatches = state.playerStats.matchHistory || [];
+      if (season) renderStatsSeasonOptions(allMatches);
+      const matches = today ? allMatches.filter((match) => dayKey(match.endedAt) === todayKey)
+        : season ? allMatches.filter((match) => getSeasonId(match.endedAt) === state.activeStatsSeasonId)
+        : allMatches;
+      const period = summarize(matches, canonicalFixedMemberName);
+      els.statsPeriodTitle.textContent = today ? `TODAY / ${todayKey} (JST)`
+        : season ? `SEASON / ${state.activeStatsSeasonId} (JST)` : "TOTAL / 通算";
+      const oldest = matches.at(-1);
+      const from = oldest ? `${dayKey(oldest.endedAt)}以降の保存済み結果。 ` : "";
+      els.statsPeriodNote.textContent = `${from}両チームの編成を確認できた試合 ${period.matchesWithLineups}件 / 保存済み ${matches.length}件`;
+      els.statsSeasonList.innerHTML = renderStandingRows(period.players, "player");
+      els.statsTournamentList.innerHTML = renderStandingRows(period.teams, "team");
+      const emptyRivalry = '<div class="stats-empty">この期間の対戦記録はまだありません。</div>';
+      const individualRivalries = total ? getRivalryCards() : period.individualRivalries;
+      els.statsRivalryList.innerHTML = individualRivalries.length ? individualRivalries.map(renderRivalryCard).join("") : emptyRivalry;
+      els.statsTeamRivalryList.innerHTML = period.teamRivalries.length ? period.teamRivalries.map(renderRivalryCard).join("") : emptyRivalry;
+      if (today) {
+        const highlights = getTodayHighlights(12);
+        els.statsHighlightList.innerHTML = highlights.length
+          ? highlights.map(renderStatsHighlight).join("")
+          : '<div class="stats-empty">今日のハイライトはまだありません。</div>';
+      }
+
+      if (total) renderTotalPlayerStats();
+      else renderStatsSummary([
+        ["MATCHES", matches.length],
+        ["PLAYERS", period.players.length],
+        ["TEAM LINEUPS", period.teams.length],
+        ["MVP", period.players.reduce((sum, record) => sum + record.mvps, 0)]
+      ]);
+    }
+
+    function renderTotalPlayerStats() {
       const records = getPlayerStatsRecords();
       const totals = records.reduce((acc, record) => {
         acc.games += getCompletedPlayCount(record);
-        acc.wins += record.wins;
         acc.opens += record.opens;
-        acc.skills += record.skills;
         acc.specials += record.specials;
         acc.mvps += record.mvps;
         return acc;
-      }, { games: 0, wins: 0, opens: 0, skills: 0, specials: 0, mvps: 0 });
-      els.statsSummary.innerHTML = [
+      }, { games: 0, opens: 0, specials: 0, mvps: 0 });
+      renderStatsSummary([
         ["PLAYERS", records.length],
         ["PLAYER PLAYS", totals.games],
         ["TOTAL OPENS", totals.opens],
         ["SPECIAL", totals.specials],
         ["MVP", totals.mvps]
-      ].map(([label, value]) => (
-        `<div class="stats-summary-card"><span class="stats-label">${label}</span><span class="stats-value">${value}</span></div>`
-      )).join("");
-      renderStatsExtras();
-      renderTerritoryStats();
+      ]);
       els.statsPlayerList.innerHTML = records.length
         ? records.map(renderStatsPlayerCard).join("")
         : `<div class="stats-empty">まだ戦績がありません。GAME START後のプレイから記録されます。</div>`;
+    }
+
+    function renderStatsSummary(items) {
+      els.statsSummary.innerHTML = items.map(([label, value]) => (
+        `<div class="stats-summary-card"><span class="stats-label">${label}</span><span class="stats-value">${value}</span></div>`
+      )).join("");
     }
 
     function getMonsterDexNodes() {
@@ -16530,23 +16664,6 @@
       setMonsterDexView(state.activeMonsterDexView);
     }
 
-    function renderStatsExtras() {
-      if (els.statsHighlightList) {
-        const highlights = getTodayHighlights(12);
-        els.statsHighlightList.innerHTML = highlights.length
-          ? highlights.map(renderStatsHighlight).join("")
-          : `<div class="stats-empty">今日のハイライトはまだありません。</div>`;
-      }
-      if (els.statsRivalryList) {
-        const rivalries = getRivalryCards(8);
-        els.statsRivalryList.innerHTML = rivalries.length
-          ? rivalries.map(renderRivalryCard).join("")
-          : `<div class="stats-empty">因縁カードはまだありません。</div>`;
-      }
-      renderSeasonStandings();
-      if (els.statsMatchList) renderMatchHistory();
-    }
-
     function renderTerritoryStats() {
       if (!els.statsTerritoryList || !window.TeamBingoTerritorySystem) return;
       const territory = window.TeamBingoTerritorySystem;
@@ -16570,12 +16687,13 @@
     }
 
     function getTodayHighlights(limit = 12) {
-      const today = new Date().toLocaleDateString("ja-JP");
+      const { dayKey } = TeamBingoStatsMatchHistory;
+      const today = dayKey(Date.now());
       const items = [];
       (state.playerStats.recentMatches || []).forEach((match) => {
         (match.highlights || []).forEach((highlight) => {
           if (!highlight?.at) return;
-          if (new Date(highlight.at).toLocaleDateString("ja-JP") !== today) return;
+          if (dayKey(highlight.at) !== today) return;
           items.push({ ...highlight, match });
         });
       });
@@ -16596,11 +16714,10 @@
       `;
     }
 
-    function getRivalryCards(limit = 8) {
+    function getRivalryCards() {
       return Object.values(state.playerStats.rivalries || {})
         .filter((record) => record.games > 0)
-        .sort((a, b) => b.games - a.games || String(b.lastPlayedAt).localeCompare(String(a.lastPlayedAt)))
-        .slice(0, limit);
+        .sort((a, b) => b.games - a.games || String(b.lastPlayedAt).localeCompare(String(a.lastPlayedAt)));
     }
 
     function renderRivalryCard(record) {
@@ -16615,16 +16732,15 @@
       return `
         <article class="rival-card">
           <div class="rival-name">${escapeHtml(firstName)} <span>vs</span> ${escapeHtml(secondName)}</div>
-          <div class="rival-score">${firstWins} - ${secondWins}</div>
-          <div class="rival-meta">GAMES ${record.games}${lastWinner ? ` / LAST WIN ${escapeHtml(lastWinner)}` : ""}</div>
+          <div class="rival-score">${firstWins}勝 – ${secondWins}勝</div>
+          <div class="rival-meta">${record.games}試合${lastWinner ? ` / 前回の勝者 ${escapeHtml(lastWinner)}` : ""}</div>
         </article>
       `;
     }
 
     function getSeasonId(value = new Date()) {
-      const date = value instanceof Date ? value : new Date(value || Date.now());
-      const valid = Number.isNaN(date.getTime()) ? new Date() : date;
-      return `${valid.getFullYear()}-${String(valid.getMonth() + 1).padStart(2, "0")}`;
+      const { dayKey } = TeamBingoStatsMatchHistory;
+      return (dayKey(value) || dayKey(Date.now())).slice(0, 7);
     }
 
     function formatSeasonLabel(seasonId) {
@@ -16632,52 +16748,18 @@
       return year && month ? `${year}.${month} SEASON` : "CURRENT SEASON";
     }
 
-    function getSeasonCatalog() {
-      const ids = new Set((state.playerStats.recentMatches || []).map((match) => match.seasonId || getSeasonId(match.endedAt || match.startedAt)));
+    function renderStatsSeasonOptions(matches) {
+      const ids = new Set(matches.map((match) => getSeasonId(match.endedAt)));
       ids.add(getSeasonId());
-      return [...ids].filter(Boolean).sort((a, b) => b.localeCompare(a));
-    }
-
-    function calculateSeasonStandings(seasonId) {
-      const players = new Map();
-      const teams = new Map();
-      (state.playerStats.recentMatches || [])
-        .filter((match) => (match.seasonId || getSeasonId(match.endedAt || match.startedAt)) === seasonId)
-        .forEach((match) => {
-          ["red", "blue"].forEach((team) => {
-            const members = [...new Set((match.replay?.[team]?.members || [])
-              .map((name) => canonicalFixedMemberName(name))
-              .filter(Boolean))];
-            const won = match.winnerTeam === team;
-            members.forEach((name) => {
-              const key = playerStatsKey(name);
-              const record = players.get(key) || { name, plays: 0, wins: 0, losses: 0, mvps: 0, points: 0 };
-              record.plays += 1;
-              if (won) record.wins += 1;
-              else record.losses += 1;
-              if (playerStatsKey(match.mvpName) === key) record.mvps += 1;
-              record.points = record.wins * 3 + record.mvps;
-              players.set(key, record);
-            });
-            if (!members.length) return;
-            const lineupKey = members.map(playerStatsKey).sort().join("::");
-            const lineup = teams.get(lineupKey) || { name: members.join(" / "), plays: 0, wins: 0, losses: 0, points: 0 };
-            lineup.plays += 1;
-            if (won) lineup.wins += 1;
-            else lineup.losses += 1;
-            lineup.points = lineup.wins * 3;
-            teams.set(lineupKey, lineup);
-          });
-        });
-      const sortStandings = (a, b) => b.points - a.points || b.wins - a.wins || b.plays - a.plays || a.name.localeCompare(b.name, "ja-JP");
-      return {
-        players: [...players.values()].sort(sortStandings),
-        teams: [...teams.values()].sort(sortStandings)
-      };
+      const seasons = [...ids].sort((a, b) => b.localeCompare(a));
+      if (!ids.has(state.activeStatsSeasonId)) state.activeStatsSeasonId = seasons[0];
+      els.statsSeasonSelect.innerHTML = seasons.map((seasonId) => (
+        `<option value="${escapeHtml(seasonId)}"${seasonId === state.activeStatsSeasonId ? " selected" : ""}>${escapeHtml(formatSeasonLabel(seasonId))}</option>`
+      )).join("");
     }
 
     function renderStandingRows(records, kind) {
-      if (!records.length) return `<div class="stats-empty">このシーズンの完了試合はまだありません。</div>`;
+      if (!records.length) return `<div class="stats-empty">この期間の完了試合はまだありません。</div>`;
       return records.slice(0, 12).map((record, index) => `
         <div class="stats-standing">
           <span class="stats-standing-rank">${index + 1}</span>
@@ -16685,18 +16767,6 @@
           <span class="stats-standing-score">${record.points} PT<small>${record.wins}W ${record.losses}L${kind === "player" ? ` / ${record.mvps} MVP` : ""}</small></span>
         </div>
       `).join("");
-    }
-
-    function renderSeasonStandings() {
-      if (!els.statsSeasonSelect || !els.statsSeasonList || !els.statsTournamentList) return;
-      const seasons = getSeasonCatalog();
-      if (!seasons.includes(state.activeStatsSeasonId)) state.activeStatsSeasonId = seasons[0] || getSeasonId();
-      els.statsSeasonSelect.innerHTML = seasons.map((seasonId) => (
-        `<option value="${escapeHtml(seasonId)}"${seasonId === state.activeStatsSeasonId ? " selected" : ""}>${escapeHtml(formatSeasonLabel(seasonId))}</option>`
-      )).join("");
-      const standings = calculateSeasonStandings(state.activeStatsSeasonId);
-      els.statsSeasonList.innerHTML = renderStandingRows(standings.players, "player");
-      els.statsTournamentList.innerHTML = renderStandingRows(standings.teams, "team");
     }
 
     function renderMatchHistory() {
@@ -17916,7 +17986,7 @@
       if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
         navigator.serviceWorker.register("./sw.js").then((registration) => registration.update()).catch((error) => console.warn("Service worker registration failed", error));
       }
-      const onlineRoomModuleUrl = "./online/online-room.js?v=20261128-jan-skill";
+      const onlineRoomModuleUrl = "./online/online-room.js?v=20261129-stats-tabs";
       import(onlineRoomModuleUrl)
         .catch((firstError) => import(`${onlineRoomModuleUrl}&retry=${Date.now()}`)
           .catch((retryError) => {
