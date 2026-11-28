@@ -1051,6 +1051,18 @@ export class OnlineCoordinator {
       action.payload?.openerName &&
       playerKey(action.payload.openerName) !== playerKey(participant.memberName || participant.name)
     ) return false;
+    const pending = room.game?.pendingSkill;
+    if (pending && (action.type === "toggle-cell" || action.type === "toggle-cell-player")) return false;
+    if (action.type === "apply-skill-target") {
+      const { index, skillId } = action.payload || {};
+      if (!pending?.member || pending.team !== team || pending.skillId !== skillId ||
+        !room.game.gameStarted || room.game.winner || room.game.inputLocked) return false;
+      if ((!isMaster || skillId === "jan") && (participant.team !== team ||
+        playerKey(pending.member) !== playerKey(participant.memberName || participant.name))) return false;
+      const side = room.game[team];
+      const cell = side?.card?.[index];
+      if (!Number.isInteger(index) || !cell || cell.free || side.marked?.[index]) return false;
+    }
     return true;
   }
 
@@ -3481,6 +3493,7 @@ export class OnlineCoordinator {
       if (room.processedActions?.[actionId]) return room;
       if (room.lock?.actionId !== actionId || room.lock?.uid !== this.backend.uid) return undefined;
       if ((Number(room.meta?.revision) || 0) !== (Number(baseRevision) || 0)) return undefined;
+      if (action?.type === "apply-skill-target" && !this.canPerformAuthoritativeAction(room, action)) return undefined;
       const sequence = (Number(room.meta.eventSeq) || 0) + 1;
       room.game = clone(game);
       if (action?.type === "start-game") remapOnlineRoomTeams(room, game);

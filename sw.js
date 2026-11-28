@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_VERSION = "team-bingo-v1-20260906-mode-lifecycle-176";
+const CACHE_VERSION = "team-bingo-v1-20261128-jan-skill";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const SHELL_FILES = [
@@ -35,7 +35,7 @@ const SHELL_FILES = [
   "./monster-page.css",
   "./monster-battle.css",
   "./online/online-room.css",
-  "./online/online-room.js?v=20260905-life-menu-142",
+  "./online/online-room.js?v=20261128-jan-skill",
   "./images/territory/strategy-map-backdrop-v2.png",
   "./images/territory/textures/stone-wall.png",
   "./images/territory/textures/roof-tiles.png",

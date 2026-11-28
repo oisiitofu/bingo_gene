@@ -8411,7 +8411,7 @@
   </section>
   <aside class="skill-target-guide" id="skillTargetGuide" hidden aria-live="polite">
     <strong id="skillTargetGuideMember">SKILL TARGET</strong>
-    <b>スキル発動のマスを選択してください</b>
+    <b id="skillTargetGuideStatus">スキル発動のマスを選択してください</b>
   </aside>
 
   <section class="overlay" id="victoryOverlay" aria-hidden="true">
@@ -9507,7 +9507,7 @@
         "openRankingList", "voiceLogLaneLeft", "voiceLogLaneRight", "redMonsterPanel", "blueMonsterPanel",
         "startBlackoutOverlay", "finishFlashOverlay", "introOverlay", "versusRedName", "versusRedMembers", "versusRedStats", "versusBlueName",
         "versusBlueMembers", "versusBlueStats", "readyOverlay", "firstBingoOverlay", "reachOverlay", "reachText",
-        "skillOverlay", "skillTitleArt", "skillTeamLine", "skillMemberLine", "skillTargetGuide", "skillTargetGuideMember",
+        "skillOverlay", "skillTitleArt", "skillTeamLine", "skillMemberLine", "skillTargetGuide", "skillTargetGuideMember", "skillTargetGuideStatus",
         "victoryOverlay", "victoryTeam", "victoryPraise", "victorySpecialBadge", "mvpImage", "mvpName", "mvpTitle", "winnerTitles", "victoryResultPanel",
         "closeVictoryButton", "victoryEquipmentRewardModal", "victoryEquipmentRewardTitle", "victoryEquipmentRewardSummary", "victoryEquipmentRewardList", "victoryEquipmentRewardClose",
         "statsModal", "statsSummary", "statsPlayerList", "statsHighlightList", "statsRivalryList", "statsMatchList", "statsCloseButton",
@@ -9882,6 +9882,12 @@
       if (!skill || isSkillUsed(skill) || !canActivateTeamSkill(team, skill)) return;
       state.usedSkillIds.add(skill.profile.id);
       recordPlayerSkillUse(skill.member, skill.profile.id, team);
+      if (skill.profile.id === "jan" && onlineCoordinator?.isOnline?.()) {
+        state.pendingSkill = { team, skill };
+        renderAll();
+        enqueueEffect(() => showSkillActivation(team, skill));
+        return;
+      }
       state.inputLocked = true;
       renderAll();
       enqueueEffect(() => showSkillActivation(team, skill)
@@ -10735,7 +10741,11 @@
       els.skillTargetGuide.classList.toggle("red", pending?.team === "red");
       els.skillTargetGuide.classList.toggle("blue", pending?.team === "blue");
       if (!pending) return;
+      hideOpenedByPopover();
       if (els.skillTargetGuideMember) els.skillTargetGuideMember.textContent = `${pending.skill?.member || "SKILL"} / TARGET SELECT`;
+      els.skillTargetGuideStatus.textContent = canOperatePendingSkill(pending)
+        ? "スキル発動のマスを選択してください"
+        : `${pending.skill.member} がマスを選択中です`;
     }
 
     function spriteSheetSizeWithBleedGuard(size) {
@@ -11701,6 +11711,16 @@
       return true;
     }
 
+    function canOperatePendingSkill(pending = state.pendingSkill) {
+      if (!pending?.skill?.member) return false;
+      if (!onlineSession.roomId || !onlineCoordinator?.isOnline?.()) return true;
+      const isMaster = onlineCoordinator.isMaster?.();
+      if (isMaster && pending.skill.profile.id !== "jan") return true;
+      if (!isMaster && onlineSession.role !== "player") return false;
+      const currentMember = onlineCoordinator.currentMemberName?.() || onlineSession.memberName;
+      return onlineSession.team === pending.team && playerStatsKey(currentMember) === playerStatsKey(pending.skill.member);
+    }
+
     function getSkillProfileForMember(member) {
       const normalized = normalizeSkillMemberText(member);
       return TEAM_SKILL_MEMBERS.find((profile) => (
@@ -11794,11 +11814,14 @@
       else if (pairEntries.length) classes.push("reach", "pair-cell");
       if (isVictoryReach) classes.push("victory-reach-cell");
       if (specialSkill) classes.push("special-cell", `special-${specialSkill}`);
-      if (canApplySkillToCell(state.pendingSkill, team, index)) classes.push("skill-targetable");
-      else if (state.pendingSkill) classes.push("skill-untargetable");
+      const pending = state.pendingSkill;
+      const canSelectTarget = canOperatePendingSkill(pending);
+      const isSkillTarget = canSelectTarget && canApplySkillToCell(pending, team, index);
+      if (isSkillTarget) classes.push("skill-targetable");
+      else if (pending && canSelectTarget) classes.push("skill-untargetable");
       if (pairEntries.length > 1) classes.push("pair-multi");
       if (side.winningCells.has(index)) classes.push("winning");
-      const disabled = state.inputLocked || cell.free || Boolean(state.pendingSkill && !canApplySkillToCell(state.pendingSkill, team, index));
+      const disabled = state.inputLocked || cell.free || Boolean(pending && !isSkillTarget);
       const defaultCellImage = cell.free ? "" : imagePath(cell.id);
       const tofuSourceImage = useTofuCellSkin ? tofuCellSkinPath(cell.id) : "";
       const tofuThumbnailImage = useTofuCellSkin ? tofuCellThumbnailPath(cell.id) : "";
@@ -11840,7 +11863,7 @@
       const styleParts = [`--deal-delay:${index * 18}ms`];
       if (pairEntries[0]) styleParts.push(`--pair-color-1:${pairEntries[0].color}`);
       if (pairEntries[1]) styleParts.push(`--pair-color-2:${pairEntries[1].color}`);
-      const playerChoices = cell.free || shouldSelectPlayerAfterCellClick() ? "" : renderCellPlayerChoices(team, index, openedByKeys);
+      const playerChoices = pending || cell.free || shouldSelectPlayerAfterCellClick() ? "" : renderCellPlayerChoices(team, index, openedByKeys);
       return `
         <div class="${classes.join(" ")}" data-testid="bingo-cell-${team}-${index}" data-team="${team}" data-index="${index}" data-disabled="${disabled ? "1" : "0"}" style="${styleParts.join(";")}">
           ${content}
@@ -11909,7 +11932,7 @@
       const side = state[team];
       const cell = side?.card?.[index];
       if (!cell || cell.free || !state.gameStarted || state.inputLocked) return;
-      if (state.pendingSkill && !side.marked[index]) {
+      if (state.pendingSkill) {
         applyPendingSkillToCell(team, index, cellElement);
         return;
       }
@@ -11928,6 +11951,10 @@
     }
 
     function toggleCellPlayer(team, index, memberIndex, element, options = {}) {
+      if (state.pendingSkill) {
+        if (!options.onlineBypass) return applyPendingSkillToCell(team, index, element);
+        return;
+      }
       const requestedMember = state[team]?.members?.[memberIndex] || "";
       if (!canUseOnlinePlayerChoice(team, requestedMember)) {
         showCommentary("YOUR NAME ONLY", "参加者は自分の名前だけ担当者に設定できます。", 5000);
@@ -11944,10 +11971,6 @@
       const side = state[team];
       const cell = side?.card?.[index];
       if (!cell || cell.free) return;
-      if (state.pendingSkill && !side.marked[index]) {
-        applyPendingSkillToCell(team, index, element);
-        return;
-      }
       const member = side.members[memberIndex];
       if (!member) return;
       if (!side.marked[index]) {
@@ -11963,6 +11986,10 @@
     }
 
     function toggleCell(team, index, element, options = {}) {
+      if (state.pendingSkill) {
+        if (!options.onlineBypass) return applyPendingSkillToCell(team, index, element);
+        return;
+      }
       if (shouldUseOnlineAction(options)) {
         const onlineName = onlineCoordinator?.currentMemberName?.();
         const openerName = options.openerName || (
@@ -11979,11 +12006,6 @@
       const side = state[team];
       const cell = side.card[index];
       if (!cell || cell.free) return;
-
-      if (state.pendingSkill) {
-        applyPendingSkillToCell(team, index, element);
-        return;
-      }
 
       const isSpecialCell = side.specialCells.has(index);
       if (side.marked[index]) {
@@ -12171,18 +12193,23 @@
       renderAll();
     }
 
-    function applyPendingSkillToCell(team, index, element) {
+    function applyPendingSkillToCell(team, index, element, options = {}) {
       const pending = state.pendingSkill;
-      if (!pending) return;
-      const side = state[team];
-      const cell = side.card[index];
-      if (!cell || cell.free) return;
+      if (state.inputLocked || !canOperatePendingSkill(pending)) return;
       if (!canApplySkillToCell(pending, team, index)) {
         showCommentary("SKILL TARGET LIMITED", pending.skill?.profile?.id === "eda" ? "EDA: OWN 84 / 85 / 86 ONLY" : "SELECT A VALID CELL", 5000);
         renderAll();
         return;
       }
       const skillId = pending.skill?.profile?.id || "special";
+      if (shouldUseOnlineAction(options)) {
+        return runOnlineAction(
+          { type: "apply-skill-target", payload: { team, index, skillId } },
+          () => applyPendingSkillToCell(team, index, element, { ...options, onlineBypass: true })
+        );
+      }
+      const side = state[team];
+      const cell = side.card[index];
       side.specialCells.set(index, skillId);
       recordReplayStep("special", {
         team: pending.team,
@@ -17889,7 +17916,7 @@
       if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
         navigator.serviceWorker.register("./sw.js").then((registration) => registration.update()).catch((error) => console.warn("Service worker registration failed", error));
       }
-      const onlineRoomModuleUrl = "./online/online-room.js?v=20260905-life-menu-142";
+      const onlineRoomModuleUrl = "./online/online-room.js?v=20261128-jan-skill";
       import(onlineRoomModuleUrl)
         .catch((firstError) => import(`${onlineRoomModuleUrl}&retry=${Date.now()}`)
           .catch((retryError) => {
@@ -18696,17 +18723,19 @@
         const reachIsAnnounced = Boolean(after?.[team]?.reachAnnounced);
         if (change.current && !reachWasAnnounced && reachIsAnnounced) event.effects.push("reach");
         if ((Number(before?.[team]?.hype) || 0) < 100 && (Number(after?.[team]?.hype) || 0) >= 100) event.effects.push("fever");
-        const beforeSpecial = before?.[team]?.specialCells?.[String(index)] || "";
-        const afterSpecial = after?.[team]?.specialCells?.[String(index)] || "";
-        if (!beforeSpecial && afterSpecial) {
-          event.effects.push("special-change");
-          event.payload.skillId = afterSpecial;
-        }
         const beforeComeback = (before?.[team]?.comebackMoveCells || []).includes(index);
         const afterComeback = (after?.[team]?.comebackMoveCells || []).includes(index);
         if (!beforeComeback && afterComeback) {
           event.effects.push("comeback");
           event.payload.previousTeam = before?.feverTeam || before?.lastOpenTeam || "";
+        }
+      }
+      if (type === "apply-skill-target" || type === "toggle-cell" || type === "toggle-cell-player") {
+        const beforeSpecial = before?.[payload.team]?.specialCells?.[payload.index];
+        const afterSpecial = after?.[payload.team]?.specialCells?.[payload.index];
+        if (afterSpecial && afterSpecial !== beforeSpecial) {
+          event.effects.push("special-change");
+          event.payload.skillId = afterSpecial;
         }
       }
       if (type === "activate-skill") event.effects.push("skill");

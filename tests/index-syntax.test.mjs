@@ -17,9 +17,10 @@ test("online lobby boot bypasses stale browser modules and retries once", () => 
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const serviceWorker = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 
-  assert.match(html, /online-room\.js\?v=20260905-life-menu-142/);
+  const moduleUrl = html.match(/\.\/online\/online-room\.js\?v=[\w-]+/)?.[0];
+  assert.ok(moduleUrl);
   assert.match(html, /retry=\$\{Date\.now\(\)\}/);
-  assert.match(serviceWorker, /20260905-life-menu-142/);
+  assert.ok(serviceWorker.includes(`"${moduleUrl}"`));
 });
 
 test("one-bingo audio, Likecy skill timing, and reach badge rules stay aligned", () => {
@@ -162,10 +163,10 @@ test("7x7 and three-player teams select the opener after the cell while JAN and 
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
   assert.match(html, /function shouldSelectPlayerAfterCellClick\(\)[\s\S]*?state\.gridSize === 7[\s\S]*?state\.red\.members\.length >= 3[\s\S]*?state\.blue\.members\.length >= 3/);
-  assert.match(html, /const playerChoices = cell\.free \|\| shouldSelectPlayerAfterCellClick\(\) \? "" : renderCellPlayerChoices/);
+  assert.match(html, /const playerChoices = pending \|\| cell\.free \|\| shouldSelectPlayerAfterCellClick\(\) \? "" : renderCellPlayerChoices/);
   assert.match(html, /if \(\(skillId === "jan" \|\| skillId === "eda"\) && team !== pending\.team\) return false/);
-  assert.match(html, /const disabled = state\.inputLocked \|\| cell\.free \|\| Boolean\(state\.pendingSkill && !canApplySkillToCell/);
-  assert.match(html, /function onGridClick\(event\)[\s\S]*?state\.pendingSkill && !side\.marked\[index\][\s\S]*?applyPendingSkillToCell\(team, index, cellElement\)[\s\S]*?if \(!shouldSelectPlayerAfterCellClick\(\)\) return;[\s\S]*?showOpenedByPopover/);
+  assert.match(html, /const disabled = state\.inputLocked \|\| cell\.free \|\| Boolean\(pending && !isSkillTarget\)/);
+  assert.match(html, /function onGridClick\(event\)[\s\S]*?if \(state\.pendingSkill\) \{\s*applyPendingSkillToCell\(team, index, cellElement\);\s*return;\s*\}[\s\S]*?if \(!shouldSelectPlayerAfterCellClick\(\)\) return;[\s\S]*?showOpenedByPopover/);
   assert.match(html, /id="skillTargetGuide"/);
   assert.match(html, /スキル発動のマスを選択してください/);
   assert.doesNotMatch(html, /id="skillTargetGuideHint"/);

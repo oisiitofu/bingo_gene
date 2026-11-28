@@ -1569,6 +1569,37 @@ test("player controls follow the authoritative room identity after a team remap"
   assert.equal(guest.currentMemberName(), "Player 3");
 });
 
+test("only Jan can commit one shared skill target, even when the host is on Jan's team", async () => {
+  const store = createStore();
+  const room = store.value.teamBingoV1.rooms.ROOM;
+  room.participants.master.team = "blue";
+  room.participants.jan = { uid: "jan", role: "player", team: "blue", memberName: "ジャン", online: true };
+  room.game.blue.card = [{ id: 53 }, { id: 69 }];
+  room.game.pendingSkill = { team: "blue", skillId: "jan", member: "ジャン" };
+  const jan = createCoordinator(store, "jan", "player", "blue");
+  const guest = createCoordinator(store, "guest", "player", "blue");
+  const master = createCoordinator(store, "master", "master", "blue");
+  const target = { type: "apply-skill-target", payload: { team: "blue", index: 0, skillId: "jan" } };
+
+  assert.equal(guest.canPerformAuthoritativeAction(room, target), false);
+  assert.equal(master.canPerformAuthoritativeAction(room, target), false);
+  assert.equal(guest.canPerformAuthoritativeAction(room, { ...target, type: "toggle-cell-player" }), false);
+  assert.equal(jan.canPerformAuthoritativeAction(room, { ...target, payload: { ...target.payload, index: 2 } }), false);
+
+  const selectTarget = () => {
+    jan.testState.game.blue.specialCells = { 0: "jan" };
+    jan.testState.game.pendingSkill = null;
+  };
+  assert.equal(await jan.requestAction(target, selectTarget), true);
+
+  const sharedRoom = await guest.backend.get(guest.roomPath());
+  assert.equal(sharedRoom.game.pendingSkill, null);
+  assert.deepEqual(sharedRoom.game.blue.specialCells, { 0: "jan" });
+  assert.equal(sharedRoom.events[1].type, "apply-skill-target");
+  assert.equal(jan.canPerformAuthoritativeAction(sharedRoom, target), false);
+  assert.equal(guest.canPerformAuthoritativeAction(sharedRoom, { ...target, type: "toggle-cell" }), true);
+});
+
 test("players can still submit teamless HYPE actions", async () => {
   const store = createStore();
   const player = createCoordinator(store, "guest", "player", "blue");
