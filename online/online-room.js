@@ -1093,6 +1093,11 @@ export class OnlineCoordinator {
       playerKey(action.payload.openerName) !== playerKey(participant.memberName || participant.name)
     ) return false;
     const pending = room.game?.pendingSkill;
+    if (action.type === "activate-skill") {
+      const game = room.game;
+      if (!game?.gameStarted || game.inputLocked || game.winner || pending || game.nextOpenSkill ||
+        game.usedSkillIds?.includes(action.payload?.skillId)) return false;
+    }
     if (pending && (action.type === "toggle-cell" || action.type === "toggle-cell-player")) return false;
     if (action.type === "apply-skill-target") {
       const { index, skillId } = action.payload || {};
@@ -3431,8 +3436,9 @@ export class OnlineCoordinator {
       let presentation = null;
       try {
         appliedLocalMutation = true;
-        const localResult = localMutator();
-        if (localResult && typeof localResult.then === "function") await localResult;
+        let localResult = localMutator();
+        if (localResult && typeof localResult.then === "function") localResult = await localResult;
+        if (action.type === "activate-skill" && localResult === false) return false;
       } finally {
         presentation = this.bridge.endOnlineEventCapture?.() || null;
       }

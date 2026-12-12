@@ -1569,6 +1569,29 @@ test("player controls follow the authoritative room identity after a team remap"
   assert.equal(guest.currentMemberName(), "Player 3");
 });
 
+test("rejected skill requests leave no activation event or room revision", async () => {
+  const store = createStore();
+  const room = store.value.teamBingoV1.rooms.ROOM;
+  const master = createCoordinator(store, "master", "master", "red");
+  const action = { type: "activate-skill", payload: { team: "red", skillId: "kento" } };
+
+  room.game.inputLocked = true;
+  assert.equal(master.canPerformAuthoritativeAction(room, action), false);
+  room.game.inputLocked = false;
+  room.game.pendingSkill = { team: "red", skillId: "jan" };
+  assert.equal(master.canPerformAuthoritativeAction(room, action), false);
+  delete room.game.pendingSkill;
+  room.game.usedSkillIds = ["kento"];
+  assert.equal(master.canPerformAuthoritativeAction(room, action), false);
+  room.game.usedSkillIds = [];
+
+  assert.equal(await master.requestAction(action, () => false), false);
+  const latest = store.value.teamBingoV1.rooms.ROOM;
+  assert.equal(latest.meta.revision, 0);
+  assert.deepEqual(latest.events, {});
+  assert.equal(latest.lock, undefined);
+});
+
 test("only Jan can commit one shared skill target, even when the host is on Jan's team", async () => {
   const store = createStore();
   const room = store.value.teamBingoV1.rooms.ROOM;

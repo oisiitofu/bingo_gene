@@ -4662,6 +4662,9 @@
       background: rgba(0, 0, 0, .34);
     }
 
+    #skillOverlay.skill-overlay-passive,
+    .online-active .fever-banner.presentation-skippable { pointer-events: none !important; }
+
     .skill-bg {
       display: none;
       position: absolute;
@@ -9922,31 +9925,43 @@
     }
 
     function activateTeamSkill(team, skillId = "", options = {}) {
-      if (!options.onlineBypass && isOnlineInputBusy()) return;
+      if (!options.onlineBypass && isOnlineInputBusy()) return false;
+      if (!state.gameStarted || state.inputLocked || state.winner || state.pendingSkill || state.nextOpenSkill) return false;
       const requestedSkill = getTeamSkill(team, skillId);
+      if (!requestedSkill || isSkillUsed(requestedSkill) || !canActivateTeamSkill(team, requestedSkill)) return false;
       if (
         onlineSession.roomId && !onlineSession.master && onlineSession.role === "player" &&
         (!requestedSkill || onlineSession.team !== team || playerStatsKey(requestedSkill.member) !== playerStatsKey(onlineSession.memberName))
       ) {
         showCommentary("YOUR SKILL ONLY", "参加者は自分の固有スキルだけ発動できます。", 5000);
-        return;
+        return false;
       }
       if (shouldUseOnlineAction(options)) {
+        const id = requestedSkill.profile.id;
+        const matchId = state.matchTracker?.id;
+        let showFever = false;
         return runOnlineAction(
-          { type: "activate-skill", payload: { team, skillId } },
-          () => activateTeamSkill(team, skillId, { ...options, onlineBypass: true })
-        );
+          { type: "activate-skill", payload: { team, skillId: id } },
+          () => {
+            const previousFever = state.feverTeam;
+            const applied = activateTeamSkill(team, id, { ...options, onlineBypass: true });
+            showFever = !previousFever && state.feverTeam === team;
+            return applied;
+          }
+        ).then((applied) => {
+          if (applied && state.matchTracker?.id === matchId && !state.winner) {
+            playOnlineSkillActivation(team, requestedSkill, showFever);
+          }
+          return applied;
+        });
       }
-      if (!state.gameStarted || state.inputLocked || state.winner || state.pendingSkill || state.nextOpenSkill) return;
-      const skill = getTeamSkill(team, skillId);
-      if (!skill || isSkillUsed(skill) || !canActivateTeamSkill(team, skill)) return;
+      const skill = requestedSkill;
       state.usedSkillIds.add(skill.profile.id);
       recordPlayerSkillUse(skill.member, skill.profile.id, team);
-      if (skill.profile.id === "jan" && onlineCoordinator?.isOnline?.()) {
-        state.pendingSkill = { team, skill };
+      if (options.onlineBypass && onlineCoordinator?.isOnline?.()) {
+        applySkillBehavior(team, skill);
         renderAll();
-        enqueueEffect(() => showSkillActivation(team, skill));
-        return;
+        return true;
       }
       state.inputLocked = true;
       renderAll();
@@ -9955,8 +9970,8 @@
           state.inputLocked = false;
           applySkillBehavior(team, skill);
           renderAll();
-          scheduleOnlineStateSync("skill-effect", 40);
         }));
+      return true;
     }
 
     function applySkillBehavior(team, skill) {
@@ -10068,11 +10083,19 @@
       syncLickeyTofuCastleState();
       state.skillEffects.lickeyRubbleTeam = "";
       state[team].hype = HYPE_RULES.feverMax;
+      if (!state.feverTeam) {
+        if (onlineCoordinator?.isOnline?.()) {
+          state.feverTeam = team;
+          addMatchHighlight("fever", `${getTeamLabel(team)} FEVER TIME`, "HYPE MAXで流れが爆発", team);
+          setFeverAura(team);
+        } else {
+          enqueueEffect(() => showFeverTime(team));
+        }
+      }
       addMatchHighlight("skill", `${skill.member} HYPE MAX`, `${getTeamLabel(team)} HYPE MAX`, team);
       showCommentary("HYPE MAX", `${skill.member} SPECIAL EFFECT`, 8000);
       updateHypeUi();
       renderAll();
-      if (!state.feverTeam) enqueueEffect(() => showFeverTime(team));
     }
 
     function applyRimaNgoSkill(team, skill) {
@@ -11747,7 +11770,7 @@
       if (!skill) return false;
       if (skill.profile.requiresStreak4 && !state.skillCharges?.[team]) return false;
       if (skill.profile.id !== "eda") return true;
-      return state[team].card.some((cell) => cell && !cell.free && EDA_SKILL_TARGET_IDS.has(Number(cell.id)));
+      return state[team].card.some((cell, index) => cell && !cell.free && !state[team].marked[index] && EDA_SKILL_TARGET_IDS.has(Number(cell.id)));
     }
 
     function getSkillUnavailableTitle(team, skill) {
@@ -13102,6 +13125,17 @@
       spawnArenaStripes(team, 12);
       screenShake();
       return showTimedOverlay(els.skillOverlay, 3900);
+    }
+
+    function playOnlineSkillActivation(team, skill, showFever) {
+      skipTimedOverlay(els.skillOverlay);
+      els.skillOverlay.classList.toggle("skill-overlay-passive", skill.profile.behavior === "instant-effect");
+      const generation = state.effectGeneration;
+      showSkillActivation(team, skill).then(() => {
+        if (showFever && generation === state.effectGeneration && !els.skillOverlay.classList.contains("show")) {
+          showFeverTime(team, { syncState: false });
+        }
+      });
     }
 
     function releaseSkillPresentationMedia() {
@@ -14582,7 +14616,7 @@
       overlay.setAttribute("aria-hidden", "true");
       if (overlay === els.victoryOverlay) overlay.classList.remove("victory-comeback", "victory-straight", "red-win", "blue-win");
       if (overlay === els.skillOverlay) {
-        overlay.classList.remove("red", "blue");
+        overlay.classList.remove("red", "blue", "skill-overlay-passive");
         delete overlay.dataset.skillId;
         releaseSkillPresentationMedia();
       }
@@ -15029,9 +15063,13 @@
     }
 
     function showFeverTime(team, options = {}) {
-      state.feverTeam = team;
-      addMatchHighlight("fever", `${getTeamLabel(team)} FEVER TIME`, "HYPE MAXで流れが爆発", team);
-      setFeverAura(team);
+      if (options.syncState === false) {
+        if (state.feverTeam !== team) return;
+      } else {
+        state.feverTeam = team;
+        addMatchHighlight("fever", `${getTeamLabel(team)} FEVER TIME`, "HYPE MAXで流れが爆発", team);
+        setFeverAura(team);
+      }
       clearFlowBanners();
       const banner = document.createElement("div");
       banner.className = `fever-banner ${team}`;
@@ -18018,7 +18056,7 @@
       if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
         navigator.serviceWorker.register("./sw.js").then((registration) => registration.update()).catch((error) => console.warn("Service worker registration failed", error));
       }
-      const onlineRoomModuleUrl = "./online/online-room.js?v=20261129-fixed-player-stats";
+      const onlineRoomModuleUrl = "./online/online-room.js?v=20261212-skill-input";
       import(onlineRoomModuleUrl)
         .catch((firstError) => import(`${onlineRoomModuleUrl}&retry=${Date.now()}`)
           .catch((retryError) => {
@@ -18840,7 +18878,10 @@
           event.payload.skillId = afterSpecial;
         }
       }
-      if (type === "activate-skill") event.effects.push("skill");
+      if (type === "activate-skill") {
+        event.effects.push("skill");
+        event.payload.showFever = !before?.feverTeam && after?.feverTeam === payload.team;
+      }
       if (type === "toggle-cell" || type === "toggle-cell-player") {
         const team = payload.team;
         const beforeMonsters = Array.isArray(before?.[team]?.monsters) ? before[team].monsters : [];
@@ -18931,7 +18972,9 @@
       }
       if (effects.has("skill")) {
         const skill = getTeamSkill(payload.team, payload.skillId);
-        if (skill) enqueueEffect(() => showSkillActivation(payload.team, skill));
+        if (skill && state.usedSkillIds.has(payload.skillId) && !state.winner) {
+          playOnlineSkillActivation(payload.team, skill, payload.showFever);
+        }
       }
       if (effects.has("monster-battle-start")) startMonsterBattle({ seed: payload.seed, onlineBypass: true, remotePresentation: true });
       if (effects.has("monster-battle-speed")) {
