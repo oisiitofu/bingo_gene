@@ -28,7 +28,9 @@ test("one-bingo audio, Likecy skill timing, and reach badge rules stay aligned",
 
   assert.match(html, /lickey:\s*65000/);
   assert.match(html, /playAudioFor\("firstBingoBgm", 35000\)/);
-  assert.match(html, /const reachLabel = isVictoryReach\s*\? "WIN"\s*:\s*\(!isFinalReach && pairEntries\.length \? "PAIR" : ""\)/);
+  assert.match(html, /if \(isFinalReach\) classes\.push\("final-reach-cell"\);\s*if \(pairEntries\.length\) classes\.push\("pair-cell"\);/);
+  assert.match(html, /const reachLabel = isVictoryReach\s*\? "WIN"\s*:\s*\(pairEntries\.length \? "PAIR" : ""\)/);
+  assert.doesNotMatch(html, /\.final-reach-cell\s+\.pair-markers\s*\{[^}]*display:\s*none/);
   assert.match(html, /const reachLabelMarkup = reachLabel[\s\S]*?<div class="reach-label">\$\{reachLabel\}<\/div>/);
   assert.doesNotMatch(html, /side\.winnerReachCells\.has\(index\) \? "WIN" : "REACH"/);
 });
