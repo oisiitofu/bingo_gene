@@ -1107,7 +1107,7 @@ export class OnlineCoordinator {
         playerKey(pending.member) !== playerKey(participant.memberName || participant.name))) return false;
       const side = room.game[team];
       const cell = side?.card?.[index];
-      if (!Number.isInteger(index) || !cell || cell.free || side.marked?.[index]) return false;
+      if (!Number.isInteger(index) || !cell || cell.free || side.marked?.[index] || side.specialCells?.[index]) return false;
     }
     return true;
   }
@@ -3409,6 +3409,12 @@ export class OnlineCoordinator {
       const remoteRoom = await this.backend.get(this.roomPath());
       if (!remoteRoom) throw new Error("部屋が見つかりません");
       if (!this.canPerformAuthoritativeAction(remoteRoom, action)) {
+        if (remoteRoom.game?.pendingSkill && this.hasAuthoritativeMembership(remoteRoom) &&
+          (action.type === "activate-skill" || action.type === "toggle-cell" || action.type === "toggle-cell-player")) {
+          this.applyRoom(remoteRoom);
+          this.bridge.showOnlineMessage?.("SKILL TARGET SELECT", "対象マスの選択が終わってから操作してください。");
+          return false;
+        }
         throw new Error("参加権限が更新されました。最新のルーム状態へ戻します。");
       }
       if (
@@ -3438,7 +3444,7 @@ export class OnlineCoordinator {
         appliedLocalMutation = true;
         let localResult = localMutator();
         if (localResult && typeof localResult.then === "function") localResult = await localResult;
-        if (action.type === "activate-skill" && localResult === false) return false;
+        if ((action.type === "activate-skill" || action.type === "apply-skill-target") && localResult === false) return false;
       } finally {
         presentation = this.bridge.endOnlineEventCapture?.() || null;
       }

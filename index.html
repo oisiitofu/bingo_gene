@@ -4685,7 +4685,8 @@
     }
 
     #skillOverlay.skill-overlay-passive,
-    .online-active .fever-banner.presentation-skippable { pointer-events: none !important; }
+    .online-active .fever-banner.presentation-skippable,
+    .online-active .counter-banner.presentation-skippable { pointer-events: none !important; }
 
     .skill-bg {
       display: none;
@@ -11791,8 +11792,9 @@
     function canActivateTeamSkill(team, skill = getTeamSkill(team)) {
       if (!skill) return false;
       if (skill.profile.requiresStreak4 && !state.skillCharges?.[team]) return false;
-      if (skill.profile.id !== "eda") return true;
-      return state[team].card.some((cell, index) => cell && !cell.free && !state[team].marked[index] && EDA_SKILL_TARGET_IDS.has(Number(cell.id)));
+      if (skill.profile.id !== "jan" && skill.profile.id !== "eda") return true;
+      const pending = { team, skill };
+      return state[team].card.some((_, index) => canApplySkillToCell(pending, team, index));
     }
 
     function getSkillUnavailableTitle(team, skill) {
@@ -11809,7 +11811,7 @@
       const side = state[team];
       const cell = side?.card?.[index];
       if (!cell || cell.free) return false;
-      if (side.marked?.[index]) return false;
+      if (side.marked?.[index] || side.specialCells.has(index)) return false;
       if (skillId === "eda") {
         return EDA_SKILL_TARGET_IDS.has(Number(cell.id));
       }
@@ -12303,11 +12305,11 @@
 
     function applyPendingSkillToCell(team, index, element, options = {}) {
       const pending = state.pendingSkill;
-      if (state.inputLocked || !canOperatePendingSkill(pending)) return;
+      if (state.inputLocked || !canOperatePendingSkill(pending)) return false;
       if (!canApplySkillToCell(pending, team, index)) {
         showCommentary("SKILL TARGET LIMITED", pending.skill?.profile?.id === "eda" ? "EDA: OWN 84 / 85 / 86 ONLY" : "SELECT A VALID CELL", 5000);
         renderAll();
-        return;
+        return false;
       }
       const skillId = pending.skill?.profile?.id || "special";
       if (shouldUseOnlineAction(options)) {
@@ -12330,6 +12332,7 @@
       });
       recordPlayerSpecialCell(pending.skill.member, cell.id, pending.team);
       state.pendingSkill = null;
+      dismissSkillTargetOverlay(skillId);
       addMatchHighlight("skill", `${pending.skill.member} SPECIAL CELL`, `${cell.id}番を特殊マスにした`, pending.team, cell.id);
       if (element) {
         const changeAsset = getSkillChangeAsset(skillId);
@@ -12339,6 +12342,7 @@
       screenShake();
       showCommentary("SPECIAL CELL", `${pending.skill.member}がマスを書き換えた。`, 7000);
       renderAll();
+      return true;
     }
 
     function classifyVictory(team, beforeLines, afterLines) {
@@ -13153,14 +13157,20 @@
     }
 
     function playOnlineSkillActivation(team, skill, showFever) {
+      const id = skill.profile.id;
+      if ((id === "jan" || id === "eda") && state.pendingSkill?.skill?.profile?.id !== id) return;
       skipTimedOverlay(els.skillOverlay);
-      els.skillOverlay.classList.toggle("skill-overlay-passive", skill.profile.behavior === "instant-effect");
+      els.skillOverlay.classList.add("skill-overlay-passive");
       const generation = state.effectGeneration;
       showSkillActivation(team, skill).then(() => {
         if (showFever && generation === state.effectGeneration && !els.skillOverlay.classList.contains("show")) {
           showFeverTime(team, { syncState: false });
         }
       });
+    }
+
+    function dismissSkillTargetOverlay(skillId) {
+      if (skillId && els.skillOverlay.dataset.skillId === skillId) skipTimedOverlay(els.skillOverlay);
     }
 
     function releaseSkillPresentationMedia() {
@@ -18081,7 +18091,7 @@
       if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
         navigator.serviceWorker.register("./sw.js").then((registration) => registration.update()).catch((error) => console.warn("Service worker registration failed", error));
       }
-      const onlineRoomModuleUrl = "./online/online-room.js?v=20261212-skill-input";
+      const onlineRoomModuleUrl = "./online/online-room.js?v=20261212-duo-skills";
       import(onlineRoomModuleUrl)
         .catch((firstError) => import(`${onlineRoomModuleUrl}&retry=${Date.now()}`)
           .catch((retryError) => {
@@ -18466,7 +18476,9 @@
       state.matchTracker = normalizeMatchTracker(snapshot.matchTracker);
       state.matchStatsFinalized = Boolean(snapshot.matchStatsFinalized);
       onlineLastVictory = cloneOnlineValue(snapshot.lastVictory || null);
+      const previousTargetSkill = state.pendingSkill?.skill?.profile?.id;
       state.pendingSkill = hasActiveMatch ? hydrateOnlineSkillRef(snapshot.pendingSkill) : null;
+      if (previousTargetSkill !== state.pendingSkill?.skill?.profile?.id) dismissSkillTargetOverlay(previousTargetSkill);
       state.nextOpenSkill = hasActiveMatch ? hydrateOnlineSkillRef(snapshot.nextOpenSkill) : null;
       document.body.classList.toggle("online-emergency-paused", state.emergencyPaused);
       syncTeamMemberIndexes();
